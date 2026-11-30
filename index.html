@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!--
+    ONE PAW の入口ページ（ホーム画面に置くためのページ）
+
+    Google のウェブアプリ（https://script.google.com/macros/s/…/exec）は外側のページが Google のものなので、
+    ホーム画面に追加したときのアイコンと名前をアプリ側で決められない。
+    このページをホーム画面に追加すると、アイコンは足あと、名前は「ONE PAW」になり、中にウェブアプリを表示する。
+
+    使い方：このページを ?app=<ウェブアプリのURL> をつけて開き、共有ボタン →「ホーム画面に追加」。
+    URL をつけずに開くと、リンクを作る画面が出る。ウェブアプリのURLはこのファイルには書かない（事業者ごとに違うため）。
+
+    中で開けなかったとき（Googleのログインが必要なときなど）は、自動で「直接開く」案内を出す。
+    ウェブアプリ側は doGet で埋め込みを許可している（src/Main.gs の page_）。
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ONE PAW">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="application-name" content="ONE PAW">
+  <meta name="robots" content="noindex">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <title>ONE PAW</title>
+  <style>
+    :root { --main: #1f3a5f; --ink: #23272e; --sub: #5f6673; --line: #d6dae0; --bg: #f8f7f6; }
+    html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #fff;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; }
+    .cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #fff; padding: 24px; box-sizing: border-box; text-align: center; z-index: 2; }
+    .cover[hidden] { display: none; }
+    .paw { width: 64px; height: 64px; animation: up 1.6s ease-in-out infinite; }
+    .logo { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-weight: 800; font-size: 30px; letter-spacing: .2em; margin-left: .2em; }
+    .logo span { color: var(--main); font-weight: 600; margin-left: .28em; }
+    .msg { font-size: 14px; color: var(--sub); line-height: 1.8; max-width: 30em; }
+    .bar { width: 160px; height: 3px; border-radius: 3px; background: #e6e9ee; overflow: hidden; }
+    .bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--main); animation: bar 1.3s ease-in-out infinite; }
+    .btn { appearance: none; border: 1px solid var(--main); background: var(--main); color: #fff; font: inherit; font-weight: 700; font-size: 16px; border-radius: 6px; padding: 12px 22px; min-height: 48px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+    .btn.outline { background: #fff; color: var(--main); }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    label.check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--sub); }
+    .setup { position: static; min-height: 100%; justify-content: flex-start; padding-top: 48px; background: var(--bg); }
+    .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 20px; width: 100%; max-width: 560px; box-sizing: border-box; text-align: left; }
+    .card h2 { font-size: 16px; margin: 0 0 8px; }
+    .card ol { padding-left: 1.3em; margin: 8px 0 0; line-height: 1.9; font-size: 14px; }
+    input[type=url], input[type=text] { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+    .err { color: #c2172a; font-size: 14px; }
+    @keyframes bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+    @keyframes up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @media (prefers-reduced-motion: reduce) { .paw, .bar::after { animation: none; } }
+  </style>
+</head>
+<body>
+  <!-- 読み込み中 -->
+  <div class="cover" id="loading" hidden>
+    <svg class="paw" viewBox="0 0 64 64" aria-hidden="true"><g fill="#1f3a5f"><ellipse cx="14" cy="26" rx="6.5" ry="8.5" transform="rotate(-18 14 26)"/><ellipse cx="25" cy="14" rx="6.5" ry="9"/><ellipse cx="39" cy="14" rx="6.5" ry="9"/><ellipse cx="50" cy="26" rx="6.5" ry="8.5" transform="rotate(18 50 26)"/><path d="M32 30c-9 0-17 9-17 17 0 6 5 9 10 8 3-1 5-2 7-2s4 1 7 2c5 1 10-2 10-8 0-8-8-17-17-17z"/></g></svg>
+    <div class="logo">ONE<span>PAW</span></div>
+    <div class="bar"></div>
+    <div class="msg">起動中…</div>
+  </div>
+
+  <!-- 中で開けなかったとき -->
+  <div class="cover" id="fallback" hidden>
+    <div class="logo">ONE<span>PAW</span></div>
+    <div class="msg">うまく開けませんでした。<br>Googleへのログインが必要なときは、この画面の中では開けないため、直接開いてください。</div>
+    <div class="row">
+      <a class="btn" id="open-direct" href="#">直接開く</a>
+      <button type="button" class="btn outline" id="retry">もう一度</button>
+    </div>
+    <label class="check"><input type="checkbox" id="remember"> この端末では、次から直接開く</label>
+  </div>
+
+  <!-- URLをつけずに開いたとき：ホーム画面用のリンクを作る -->
+  <div class="cover setup" id="setup" hidden>
+    <div class="logo">ONE<span>PAW</span></div>
+    <div class="card">
+      <h2>ホーム画面に置くリンクを作る</h2>
+      <p class="msg" style="text-align:left;margin:0 0 10px">ONE PAW のウェブアプリのURL（https://script.google.com/macros/s/…/exec）を入れてください。</p>
+      <input type="url" id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <p class="err" id="url-err" hidden>Google のウェブアプリのURL（…/exec で終わるもの）を入れてください。</p>
+      <div class="row" style="justify-content:flex-start;margin-top:12px"><button type="button" class="btn" id="make">リンクを作って開く</button></div>
+      <ol>
+        <li>「リンクを作って開く」を押すと、ONE PAW がこのページの中で開きます。</li>
+        <li>iPad・iPhone は Safari の共有ボタン →「ホーム画面に追加」。Android は Chrome のメニュー →「ホーム画面に追加」。</li>
+        <li>ホーム画面に足あとのアイコンと「ONE PAW」の名前で置かれます。</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var app = params.get('app') || '';
+    var KEY = 'onepaw-launcher-direct';
+    var store = { get: function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
+      set: function (v) { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch (e) {} } };
+    var $ = function (id) { return document.getElementById(id); };
+    var valid = function (u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/(exec|dev)(\?.*)?$/.test(u); };
+
+    // ホーム画面に追加したときの名前・アイコン・開くURL（このページのURL、?app= を含む）
+    function manifest() {
+      var base = location.href.replace(/[^/]*$/, '');
+      var m = {
+        name: 'ONE PAW', short_name: 'ONE PAW', lang: 'ja', display: 'standalone',
+        start_url: location.href, scope: base, id: location.href,
+        background_color: '#ffffff', theme_color: '#1f3a5f',
+        icons: [
+          { src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: base + 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
+      };
+      var link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+      document.head.appendChild(link);
+    }
+
+    if (!valid(app)) {
+      $('setup').hidden = false;
+      if (app) $('url-err').hidden = false;
+      $('make').onclick = function () {
+        var u = $('url').value.trim();
+        if (!valid(u)) { $('url-err').hidden = false; return; }
+        location.href = location.pathname + '?app=' + encodeURIComponent(u);
+      };
+      return;
+    }
+
+    manifest();
+    $('open-direct').href = app;
+    $('open-direct').onclick = function () { if ($('remember').checked) store.set(true); };
+    if (params.get('reset')) store.set(false); // 「次から直接開く」を取り消す（…&reset=1 で開く）
+    if (store.get()) { location.replace(app); return; }
+
+    var ready = false, timer;
+    window.addEventListener('message', function (e) {
+      // ONE PAW の画面（Google の中の画面）が開けたら知らせてくる
+      if (e.data && e.data.type === 'onepaw-ready') {
+        ready = true; clearTimeout(timer);
+        $('loading').hidden = true; $('fallback').hidden = true;
+      }
+    });
+    function start() {
+      ready = false;
+      $('fallback').hidden = true; $('loading').hidden = false;
+      var old = $('app'); if (old) old.remove();
+      var f = document.createElement('iframe');
+      f.id = 'app'; f.title = 'ONE PAW'; f.src = app;
+      f.allow = 'camera; clipboard-write; fullscreen';
+      document.body.appendChild(f);
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!ready) { $('loading').hidden = true; $('fallback').hidden = false; } }, 15000);
+    }
+    $('retry').onclick = start;
+    start();
+  })();
+  </script>
+</body>
+</html>
