@@ -36,7 +36,7 @@
     .paw { width: 64px; height: 64px; animation: up 1.6s ease-in-out infinite; }
     .logo { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-weight: 800; font-size: 30px; letter-spacing: .2em; margin-left: .2em; }
     .logo span { color: var(--main); font-weight: 600; margin-left: .28em; }
-    .msg { font-size: 14px; color: var(--sub); line-height: 1.8; max-width: 30em; }
+    .msg { font-size: 14px; color: var(--sub); line-height: 1.8; width: 100%; max-width: 30em; box-sizing: border-box; overflow-wrap: anywhere; }
     .bar { width: 160px; height: 3px; border-radius: 3px; background: #e6e9ee; overflow: hidden; }
     .bar::after { content: ""; display: block; width: 40%; height: 100%; background: var(--main); animation: bar 1.3s ease-in-out infinite; }
     .btn { appearance: none; border: 1px solid var(--main); background: var(--main); color: #fff; font: inherit; font-weight: 700; font-size: 16px; border-radius: 6px; padding: 12px 22px; min-height: 48px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
@@ -152,9 +152,12 @@
       var f = document.createElement('iframe');
       f.id = 'app'; f.title = 'ONE PAW'; f.src = app;
       f.allow = 'camera; clipboard-write; fullscreen';
+      var fail = function () { if (!ready) { $('loading').hidden = true; $('fallback').hidden = false; } };
+      // 中の画面が読み込み終わってから数秒たっても ONE PAW から合図がなければ、ログイン画面などで止まっている
+      f.onload = function () { clearTimeout(timer); timer = setTimeout(fail, 4000); };
       document.body.appendChild(f);
       clearTimeout(timer);
-      timer = setTimeout(function () { if (!ready) { $('loading').hidden = true; $('fallback').hidden = false; } }, 15000);
+      timer = setTimeout(fail, 15000);
     }
     $('retry').onclick = start;
     start();
